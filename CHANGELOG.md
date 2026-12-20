@@ -1,8 +1,12 @@
 # Changelog
 
-Keep a Changelog conventions. No stable release has been published.
+Keep a Changelog conventions.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-20
+
+First stable release.
 
 ### Added
 

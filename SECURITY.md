@@ -6,7 +6,7 @@ Report vulnerabilities privately through GitHub security advisories for `gouveat
 
 ## Supported versions
 
-Only the latest release line receives fixes. `v0.1.0` is a candidate until the independent audit approves it.
+Only the latest release line receives fixes. `v0.1.0` is the first stable release.
 
 ## Design commitments
 

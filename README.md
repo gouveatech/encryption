@@ -3,7 +3,7 @@
 Authenticated symmetric encryption (AEAD) for PHP 8.1–8.5 with **versioned envelopes**, **authenticated context** (tenant, purpose, extra data) and **key rotation**. MIT licensed. It wraps audited primitives (libsodium, OpenSSL); it implements no cryptography of its own.
 
 ```
-composer require gouveatech/encryption   # v0.1.0 candidate: not yet published
+composer require gouveatech/encryption:^0.1.0
 ```
 
 Requires `ext-sodium` for the primary algorithm. `ext-openssl` is needed only for the optional AES-256-GCM. There is no fallback to any weaker algorithm: if the configured algorithm is unavailable the constructor throws.
