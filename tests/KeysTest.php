@@ -8,11 +8,15 @@ use GouveaTech\Encryption\EncryptionKey;
 use GouveaTech\Encryption\Exception\InvalidKeyException;
 use GouveaTech\Encryption\Exception\KeyNotFoundException;
 use GouveaTech\Encryption\Exception\KeyRevokedException;
+use GouveaTech\Encryption\Exception\RandomnessException;
 use GouveaTech\Encryption\KeyId;
 use GouveaTech\Encryption\Keyring;
 use GouveaTech\Encryption\KeyState;
 use GouveaTech\Encryption\Tests\Support\FailingRandom;
+use GouveaTech\Encryption\Tests\Support\FixedRandom;
+use GouveaTech\Encryption\Tests\Support\HostileRandom;
 use GouveaTech\Encryption\Tests\Support\Keys;
+use GouveaTech\Encryption\Tests\Support\ShortRandom;
 use PHPUnit\Framework\TestCase;
 
 final class KeysTest extends TestCase
@@ -58,8 +62,16 @@ final class KeysTest extends TestCase
     {
         $key = EncryptionKey::generate(KeyId::fromString('gen'));
         self::assertSame(32, strlen($key->material()));
-        $this->expectException(\GouveaTech\Encryption\Exception\RandomnessException::class);
-        EncryptionKey::generate(KeyId::fromString('gen'), new FailingRandom());
+
+        foreach ([new FailingRandom(), new ShortRandom(), new HostileRandom(), new FixedRandom()] as $random) {
+            try {
+                EncryptionKey::generate(KeyId::fromString('gen'), $random);
+                self::fail('A broken random source generated a key.');
+            } catch (RandomnessException $failure) {
+                self::assertNull($failure->getPrevious());
+                self::assertStringNotContainsString('tok_SECRET_VALUE', $failure->getMessage());
+            }
+        }
     }
 
     public function testBase64InputAcceptsStandardAndUrlSafeAndRejectsGarbage(): void

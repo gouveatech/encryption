@@ -325,25 +325,61 @@ final class CipherTest extends TestCase
 
     public function testProviderFailuresBecomeATypedErrorWithoutLeakingTheirMessage(): void
     {
-        $cipher = new Cipher(new ThrowingProvider());
-        foreach ([
-            fn () => $cipher->encrypt('x', $this->ctx()),
-            fn () => $cipher->decrypt($this->cipher()->encrypt('x', $this->ctx()), $this->ctx()),
-        ] as $operation) {
-            try {
-                $operation();
-                self::fail('A failing provider did not fail.');
-            } catch (KeyProviderException $failure) {
-                self::assertStringNotContainsString('tok_SECRET_VALUE', $failure->getMessage());
-                self::assertNull($failure->getPrevious());
+        foreach ([new ThrowingProvider(), new Support\HostileEncryptionProvider()] as $provider) {
+            $cipher = new Cipher($provider);
+            foreach ([
+                fn () => $cipher->encrypt('x', $this->ctx()),
+                fn () => $cipher->decrypt($this->cipher()->encrypt('x', $this->ctx()), $this->ctx()),
+            ] as $operation) {
+                try {
+                    $operation();
+                    self::fail('A failing provider did not fail.');
+                } catch (KeyProviderException $failure) {
+                    self::assertStringNotContainsString('tok_SECRET_VALUE', $failure->getMessage());
+                    self::assertNull($failure->getPrevious());
+                }
             }
+        }
+    }
+
+    public function testTypedProviderFailuresKeepTheirTypeButReplaceHostileMessages(): void
+    {
+        $key = Keys::active('typed-provider');
+        $envelope = (new Cipher(new Keyring($key)))->encrypt('x', $this->ctx());
+
+        foreach ([false, true] as $revoked) {
+            $cipher = new Cipher(new Support\HostileTypedKeyProvider($key, $revoked));
+            try {
+                $cipher->decrypt($envelope, $this->ctx());
+                self::fail('A typed key-provider failure was ignored.');
+            } catch (KeyNotFoundException | KeyRevokedException $failure) {
+                self::assertSame($revoked, $failure instanceof KeyRevokedException);
+                self::assertNull($failure->getPrevious());
+                self::assertStringNotContainsString('tok_SECRET_VALUE', $failure->getMessage());
+            }
+        }
+    }
+
+    public function testRotationSanitizesActiveProviderFailureAfterDecrypting(): void
+    {
+        $key = Keys::active('rotation');
+        $envelope = (new Cipher(new Keyring($key)))->encrypt('PLAINTEXT-ROTATION-SECRET', $this->ctx());
+        $cipher = new Cipher(new Support\RotationProvider($key));
+
+        try {
+            $cipher->rotate($envelope, $this->ctx());
+            self::fail('A failing active-key provider did not stop rotation.');
+        } catch (KeyProviderException $failure) {
+            self::assertSame('The key provider failed.', $failure->getMessage());
+            self::assertNull($failure->getPrevious());
+            self::assertStringNotContainsString('PLAINTEXT-ROTATION-SECRET', $failure->getMessage());
         }
     }
 
     public function testRandomnessFailuresFailClosedAndProduceNoEnvelope(): void
     {
         $ring = new Keyring(Keys::active('k1'));
-        foreach ([new FailingRandom(), new ShortRandom()] as $random) {
+        foreach ([new FailingRandom(), new ShortRandom(), new Support\HostileRandom()] as $random) {
             $cipher = new Cipher($ring, Algorithm::XChaCha20Poly1305, null, $random);
             try {
                 $cipher->encrypt('x', $this->ctx());

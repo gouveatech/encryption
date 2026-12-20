@@ -13,13 +13,13 @@
 | Oracle on failures | One message for wrong key, wrong context and tampering; sodium and OpenSSL verify in constant time | Unknown or revoked key ids are reported distinctly: a key id is not secret |
 | Plaintext released before authentication | Plaintext is only produced after tag verification; there is no streaming API | Very large payloads must be chunked by the caller with per-chunk context (index, final flag) |
 | Memory exhaustion by crafted input | Size limits are checked before base64 decoding and decryption | Tune `maxPlaintextBytes` for your workload |
-| Secrets in errors, logs, dumps | Typed messages without plaintext, keys or context values; `#[SensitiveParameter]` (PHP 8.2+) keeps arguments out of traces; key material is kept out of dumps and serialization | On PHP 8.1 stack traces can show arguments: set `zend.exception_ignore_args=On` in production |
+| Secrets in errors, logs, dumps | Provider and random-source failures are normalized without retaining their exception messages or previous exceptions; `#[SensitiveParameter]` (PHP 8.2+) keeps marked arguments out of traces; key material is kept out of dumps and serialization | On PHP 8.1 stack traces can show arguments: set `zend.exception_ignore_args=On` in production; integrations must protect their own logs |
 | Weak or malformed keys | Exactly 32 bytes; degenerate keys (all equal bytes, very low variety) are refused | Generate keys from a CSPRNG; the library cannot judge entropy of your source |
 | Revoked or retired key still used | Decrypt-only keys never encrypt; revoked keys carry no material and are refused | Revoke only after all data was re-encrypted |
 | Partial re-encryption | `rotate()` is idempotent and per-envelope | Migrate in batches, verify, keep the old key decrypt-only until finished; crash mid-batch leaves a mix that is still readable |
 | Backup and key loss | Out of band | Back up keys separately from data and test restores; a lost key is unrecoverable data |
 | Key disclosure through PHP internals | Material wiped after use where PHP allows | PHP strings can be copied by the engine; memory disclosure or a compromised process defeats any in-process crypto |
-| Malicious key provider or random source | Provider answers are checked for id and state | They are trusted code supplied by you |
+| Malicious key provider or random source | Provider answers are checked for id and state; thrown errors are normalized; wrong-length random output is rejected | A source that returns repeated, correctly sized nonces or a provider that supplies the wrong secret material remains trusted code; entropy cannot be verified |
 
 ## Not provided
 

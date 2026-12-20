@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GouveaTech\Encryption;
 
 use GouveaTech\Encryption\Exception\InvalidKeyException;
+use GouveaTech\Encryption\Exception\RandomnessException;
 use GouveaTech\Encryption\Random\RandomBytesInterface;
 use GouveaTech\Encryption\Random\SystemRandom;
 use LogicException;
@@ -68,9 +69,25 @@ final class EncryptionKey
     /** Generate a fresh active key from the system CSPRNG (or an injected source). */
     public static function generate(KeyId $id, ?RandomBytesInterface $random = null): self
     {
-        $bytes = ($random ?? new SystemRandom())->bytes(self::LENGTH);
+        try {
+            $bytes = ($random ?? new SystemRandom())->bytes(self::LENGTH);
+        } catch (\Throwable) {
+            throw new RandomnessException('The random source failed.');
+        }
 
-        return self::active($id, $bytes);
+        try {
+            if (strlen($bytes) !== self::LENGTH) {
+                throw new RandomnessException('The random source returned the wrong number of bytes.');
+            }
+
+            try {
+                return self::active($id, $bytes);
+            } catch (InvalidKeyException) {
+                throw new RandomnessException('The random source returned unusable key material.');
+            }
+        } finally {
+            self::wipe($bytes);
+        }
     }
 
     /** Decode standard or URL-safe base64 (padded or not) into an active key. */
@@ -144,5 +161,12 @@ final class EncryptionKey
         }
 
         return $decoded;
+    }
+
+    private static function wipe(?string &$secret): void
+    {
+        if (function_exists('sodium_memzero')) {
+            sodium_memzero($secret);
+        }
     }
 }

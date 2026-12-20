@@ -8,10 +8,11 @@ use GouveaTech\Encryption\Contract\DecryptorInterface;
 use GouveaTech\Encryption\Contract\EncryptorInterface;
 use GouveaTech\Encryption\Contract\KeyProviderInterface;
 use GouveaTech\Encryption\Exception\DecryptionFailedException;
-use GouveaTech\Encryption\Exception\EncryptionException;
 use GouveaTech\Encryption\Exception\EncryptionFailedException;
 use GouveaTech\Encryption\Exception\InvalidKeyException;
+use GouveaTech\Encryption\Exception\KeyNotFoundException;
 use GouveaTech\Encryption\Exception\KeyProviderException;
+use GouveaTech\Encryption\Exception\KeyRevokedException;
 use GouveaTech\Encryption\Exception\MalformedEnvelopeException;
 use GouveaTech\Encryption\Exception\PayloadTooLargeException;
 use GouveaTech\Encryption\Exception\RandomnessException;
@@ -77,7 +78,11 @@ final class Cipher implements EncryptorInterface, DecryptorInterface
             throw new PayloadTooLargeException('The plaintext exceeds the configured limit.');
         }
         $key = $this->provideActive();
-        $nonce = $this->random->bytes($this->algorithm->nonceLength());
+        try {
+            $nonce = $this->random->bytes($this->algorithm->nonceLength());
+        } catch (\Throwable) {
+            throw new RandomnessException('The random source failed.');
+        }
         if (strlen($nonce) !== $this->algorithm->nonceLength()) {
             throw new RandomnessException('The random source returned the wrong number of bytes.');
         }
@@ -147,12 +152,11 @@ final class Cipher implements EncryptorInterface, DecryptorInterface
             $envelope = Envelope::fromString($envelope, $this->maxEnvelopeBytes);
         }
         $plain = $this->decrypt($envelope, $context);
-        if (!$this->needsRotation($envelope)) {
-            $this->wipe($plain);
-
-            return $envelope;
-        }
         try {
+            if (!$this->needsRotation($envelope)) {
+                return $envelope;
+            }
+
             return $this->encrypt($plain, $context);
         } finally {
             $this->wipe($plain);
@@ -163,8 +167,6 @@ final class Cipher implements EncryptorInterface, DecryptorInterface
     {
         try {
             $key = $this->keys->activeKey();
-        } catch (EncryptionException $failure) {
-            throw $failure;
         } catch (\Throwable) {
             throw new KeyProviderException('The key provider failed.');
         }
@@ -179,8 +181,10 @@ final class Cipher implements EncryptorInterface, DecryptorInterface
     {
         try {
             $key = $this->keys->keyFor($id);
-        } catch (EncryptionException $failure) {
-            throw $failure;
+        } catch (KeyNotFoundException) {
+            throw new KeyNotFoundException('The key id named by the envelope is not available.');
+        } catch (KeyRevokedException) {
+            throw new KeyRevokedException('The key id named by the envelope was revoked.');
         } catch (\Throwable) {
             throw new KeyProviderException('The key provider failed.');
         }
@@ -195,12 +199,17 @@ final class Cipher implements EncryptorInterface, DecryptorInterface
     private function subkey(EncryptionKey $key, Algorithm $algorithm, EncryptionContext $context): string
     {
         $info = self::KDF_LABEL . chr($algorithm->value) . chr(strlen($key->id->value)) . $key->id->value . $context->canonical();
-        $derived = hash_hkdf('sha256', $key->material(), EncryptionKey::LENGTH, $info);
-        if (strlen($derived) !== EncryptionKey::LENGTH) {
-            throw new EncryptionFailedException('Key derivation failed.');
-        }
+        $master = $key->material();
+        try {
+            $derived = hash_hkdf('sha256', $master, EncryptionKey::LENGTH, $info);
+            if (strlen($derived) !== EncryptionKey::LENGTH) {
+                throw new EncryptionFailedException('Key derivation failed.');
+            }
 
-        return $derived;
+            return $derived;
+        } finally {
+            $this->wipe($master);
+        }
     }
 
     private function aad(string $header, EncryptionContext $context): string

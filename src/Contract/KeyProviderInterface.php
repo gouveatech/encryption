@@ -9,8 +9,10 @@ use GouveaTech\Encryption\KeyId;
 
 /**
  * Supplies keys to the cipher. Implement it to read keys from a KMS or secret store.
- * Implementations throw a GouveaTech\Encryption\Exception\EncryptionException subtype on failure and
- * must never put key material into a message.
+ * Throw KeyNotFoundException or KeyRevokedException from keyFor() for those expected conditions.
+ * Cipher preserves those typed distinctions with fixed safe messages. Other provider failures are
+ * normalized to KeyProviderException without retaining their message or previous exception.
+ * Implementations must still avoid putting key material in their own logs.
  */
 interface KeyProviderInterface
 {
