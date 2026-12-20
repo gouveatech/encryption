@@ -1,0 +1,71 @@
+{
+  "name": "gouveatech/encryption",
+  "description": "Authenticated symmetric encryption (AEAD) with versioned envelopes, authenticated context and key rotation for the GouveaTech PHP Framework.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": ["encryption", "aead", "xchacha20-poly1305", "aes-256-gcm", "envelope", "key-rotation", "security"],
+  "homepage": "https://github.com/gouveatech/encryption",
+  "authors": [
+    {
+      "name": "Angelo Gouvea",
+      "homepage": "https://github.com/gouveatech"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/gouveatech/encryption/issues",
+    "source": "https://github.com/gouveatech/encryption",
+    "security": "https://github.com/gouveatech/encryption/security/policy"
+  },
+  "require": {
+    "php": ">=8.1 <8.6",
+    "ext-hash": "*"
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^10.5"
+  },
+  "suggest": {
+    "ext-sodium": "Required for the primary algorithm, XChaCha20-Poly1305",
+    "ext-openssl": "Required only for the optional AES-256-GCM algorithm"
+  },
+  "autoload": {
+    "psr-4": {
+      "GouveaTech\\Encryption\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "GouveaTech\\Encryption\\Tests\\": "tests/"
+    },
+    "classmap": [
+      "tests/Support/Support.php"
+    ]
+  },
+  "scripts": {
+    "validate-metadata": "composer validate --strict",
+    "lint": "php scripts/lint.php",
+    "test": "phpunit --configuration phpunit.xml.dist",
+    "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+    "security-audit": "composer audit --locked",
+    "demo": "php examples/demo.php",
+    "benchmark": "php benchmarks/run.php",
+    "check": [
+      "@validate-metadata",
+      "@lint",
+      "@test",
+      "@analyse",
+      "@security-audit",
+      "@demo"
+    ]
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {},
+    "platform-check": true,
+    "platform": {
+      "php": "8.1.0"
+    }
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}

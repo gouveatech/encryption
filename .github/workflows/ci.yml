@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  COMPOSER_ROOT_VERSION: 0.1.0
+
+jobs:
+  quality:
+    name: PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: sodium, openssl
+          tools: composer:v2
+
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Validate Composer metadata
+        run: composer validate-metadata
+
+      - name: PHP lint
+        run: composer lint
+
+      - name: PHPUnit
+        run: composer test
+
+      - name: PHPUnit failure details
+        if: failure()
+        shell: bash
+        run: |
+          out="$(vendor/bin/phpunit --no-progress --colors=never 2>&1 | head -c 6000 || true)"
+          out="${out//'%'/'%25'}"
+          out="${out//$'\n'/'%0A'}"
+          echo "::error title=PHPUnit failure details::${out}"
+
+      - name: PHPStan (maximum level)
+        run: composer analyse
+
+      - name: Dependency security audit
+        run: composer security-audit
+
+      - name: Integration demo
+        run: composer demo
+
+      - name: Benchmark smoke case
+        run: composer benchmark -- 10
+
+      - name: Ensure checks leave a clean worktree
+        shell: bash
+        run: test -z "$(git status --porcelain --untracked-files=all)"
+
+  code-audit:
+    name: GouveaTech Code Audit and Git metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Get the pinned Code Audit release
+        run: git clone --quiet --depth 1 --branch v1.1.0 https://github.com/gouveatech/gouveatech-code-audit.git "$RUNNER_TEMP/gtaudit"
+
+      - name: Scan repository content
+        run: python -X utf8 "$RUNNER_TEMP/gtaudit/gtaudit.py" scan . --fail-on low
+
+      - name: Audit pushed commit metadata
+        if: github.event_name == 'push'
+        run: python -X utf8 "$RUNNER_TEMP/gtaudit/gtaudit.py" git-meta . --range HEAD --config .github/gtaudit-policy.json --lang en
