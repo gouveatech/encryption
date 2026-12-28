@@ -4,6 +4,12 @@ Keep a Changelog conventions.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+- Apply the approved GouveaTech source-available license terms. The published `v0.1.0` release remains under MIT.
+- Update the README Composer constraint to the source-available series.
+- No PHP API or runtime requirements changed.
+
 ## [0.1.0] - 2026-12-20
 
 First stable release.

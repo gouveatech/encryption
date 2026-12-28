@@ -1,9 +1,9 @@
 # GouveaTech Encryption
 
-Authenticated symmetric encryption (AEAD) for PHP 8.1–8.5 with **versioned envelopes**, **authenticated context** (tenant, purpose, extra data) and **key rotation**. MIT licensed. It wraps audited primitives (libsodium, OpenSSL); it implements no cryptography of its own.
+Authenticated symmetric encryption (AEAD) for PHP 8.1–8.5 with **versioned envelopes**, **authenticated context** (tenant, purpose, extra data) and **key rotation**. Source-available; see [LICENSE](LICENSE). It wraps audited primitives (libsodium, OpenSSL); it implements no cryptography of its own.
 
 ```
-composer require gouveatech/encryption:^0.1.0
+composer require gouveatech/encryption:^0.2.0
 ```
 
 Requires `ext-sodium` for the primary algorithm. `ext-openssl` is needed only for the optional AES-256-GCM. There is no fallback to any weaker algorithm: if the configured algorithm is unavailable the constructor throws.
@@ -57,3 +57,7 @@ Encryption does not replace **authorization**, **database isolation** or **exter
 ## Checks
 
 `composer check` runs metadata validation, lint, PHPUnit, PHPStan (maximum level, no baseline), `composer audit` and the demo. `composer benchmark -- 2000` prints reproducible timings (see `docs/API.md`). Run with `ext-sodium` enabled; tests that need OpenSSL AES-256-GCM skip when it is missing.
+
+## License
+
+Version `0.2.0` is source-available under the MIT License, Commons Clause 1.0 and GouveaTech Commercial Integration and Attribution Addendum 1.0. It permits free use, study, modification, redistribution and integration into commercial software and paid SaaS products with substantial independent functionality, including where Encryption contributes substantially to product value. Selling or hosting Encryption itself, or a substantially equivalent renamed or mechanically modified package, remains restricted. Preserve original notices and identify authorship accurately. The published `v0.1.0` release remains under its original MIT terms. This is not an OSI-approved Open Source license. See [`LICENSE`](LICENSE).

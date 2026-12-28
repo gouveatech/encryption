@@ -2,7 +2,7 @@
   "name": "gouveatech/encryption",
   "description": "Authenticated symmetric encryption (AEAD) with versioned envelopes, authenticated context and key rotation for the GouveaTech PHP Framework.",
   "type": "library",
-  "license": "MIT",
+  "license": "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)",
   "keywords": ["encryption", "aead", "xchacha20-poly1305", "aes-256-gcm", "envelope", "key-rotation", "security"],
   "homepage": "https://github.com/gouveatech/encryption",
   "authors": [
